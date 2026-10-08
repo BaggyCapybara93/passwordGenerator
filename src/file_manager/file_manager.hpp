@@ -53,7 +53,8 @@ class file_manager{
         /**
              * @brief Load text file lines into a vector
              * @param path The path to the file
-             * @return A vector of non-empty lines read from the file
+             * @return Lines read from the file (including empty lines)
+             * @throws std::runtime_error if the file is missing or cannot be read
         */
         std::vector<std::string> load_lines(const std::string& path);
 };

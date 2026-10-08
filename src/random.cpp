@@ -81,7 +81,11 @@ std::string RNG::random_word() {
             }
         }
 
-        if (words.empty()) {
+        if (!settings_->wordlist_file.empty() && words.empty()) {
+            throw std::runtime_error("Wordlist file contains no usable words: " + settings_->wordlist_file);
+        }
+
+        if (settings_->wordlist_file.empty()) {
             words = fallback_words;
         }
 

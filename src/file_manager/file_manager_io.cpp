@@ -141,13 +141,20 @@ bool file_manager::save_passwords(const std::string& path, const std::vector<std
 std::vector<std::string> file_manager::load_lines(const std::string& path) {
     try {
         std::vector<std::string> lines;
+        if (!file_validation(path)) {
+            throw std::runtime_error("Input file does not exist or is not a regular file: " + path);
+        }
         std::ifstream in(path);
-        if (!file_validation(path)) return lines;
-        if (!in) return lines;
+        if (!in) {
+            throw std::runtime_error("Could not open input file: " + path);
+        }
 
         std::string line;
         while (std::getline(in, line)) {
             lines.push_back(line);
+        }
+        if (in.bad()) {
+            throw std::runtime_error("Could not read input file: " + path);
         }
 
         return lines;

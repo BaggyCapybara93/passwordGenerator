@@ -28,7 +28,7 @@ A simple C++ password generator
 | `--no-ambiguous` | Exclude ambiguous characters (0/O, 1/l/I) |
 | `--blacklist S` | Comma-separated list of passwords to blacklist (e.g., `{pass1,pass2,pass3}`) |
 | `--wordlist-file F` | Path to wordlist file |
-| `--blacklist-file F` | Path to blacklist file (default: blacklist.txt) |
+| `--blacklist-file F` | Path to blacklist file |
 | `--min-entropy N` | Set minimum entropy threshold in bits (default: 0 means no minimum) |
 | `--honey-password` | Generate a weak password designed to be compromised |
 | `--guesses-per-second N` | Set brute-force guesses per second (default: 1e9) |
@@ -74,6 +74,8 @@ A simple C++ password generator
 ```bash
 ./PasswordGenerator --length 16 --blacklist-file "blacklist.txt"
 ```
+
+When an input file is explicitly specified, it must exist and be readable. An empty blacklist file is allowed; an empty wordlist file is rejected. `--wordlist-file` requires `--honey-password`.
 
 ### Generate deterministic passwords for testing
 
