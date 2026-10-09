@@ -95,6 +95,8 @@ When an input file is explicitly specified, it must exist and be readable. An em
 ./PasswordGenerator --honey-password
 ```
 
+Honey-password mode uses `--length`, `--num-passwords`, `--seed`, `--wordlist-file`, output options, and `--save-file`. It does not support character-pool options, blacklists, brute-force-rate estimates, or a minimum entropy requirement.
+
 ### Customize guesses per second for entropy calculations
 
 ```bash

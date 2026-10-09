@@ -88,6 +88,21 @@ ParseResult ParseArguments::parse_args(int argc, char* argv[], Settings& setting
             settings.req_special = false;
         }
 
+        if (settings.is_honeypassword) {
+            const std::vector<std::string> unsupported_options = {
+                "no-uppercase", "no-lowercase", "no-digits", "no-special",
+                "custom-chars", "exclude-chars", "no-ambiguous", "blacklist",
+                "blacklist-file", "guesses-per-second"
+            };
+            for (const auto& option : unsupported_options) {
+                if (vm.count(option)) {
+                    std::cerr << "Error: --" << option
+                              << " is not supported with --honey-password.\n";
+                    return ParseResult::error;
+                }
+            }
+        }
+
         // Validate settings
         if (!validate_settings(settings)) {
             return ParseResult::error;
@@ -121,13 +136,19 @@ bool ParseArguments::validate_settings(Settings& settings) {
         return false;
     }
 
-    if (!std::isfinite(settings.guesses_per_second) || settings.guesses_per_second <= 0) {
-        std::cerr << "Error: Guesses per second must be positive.\n";
+    if (settings.is_honeypassword && settings.min_entropy > 0) {
+        std::cerr << "Error: A honey password cannot be generated with a minimum entropy requirement.\n";
         return false;
     }
 
-    if (settings.is_honeypassword && settings.min_entropy > 0) {
-        std::cerr << "Error: A honey password cannot be generated with a minimum entropy requirement.\n";
+    // Honey passwords are generated from words and predictable suffixes, so the
+    // normal character-pool requirements do not apply.
+    if (settings.is_honeypassword) {
+        return true;
+    }
+
+    if (!std::isfinite(settings.guesses_per_second) || settings.guesses_per_second <= 0) {
+        std::cerr << "Error: Guesses per second must be positive.\n";
         return false;
     }
 
@@ -171,6 +192,8 @@ void ParseArguments::print_help() {
     << "  --guesses-per-second N  Set brute-force guesses per second (default: 1e9)\n"
     << "  --save-file F           Create a private password file (refuses existing files)\n"
     << "  --help, -h              Show this help message and exit\n\n"
+    << "Honey-password mode supports --length, --num-passwords, --seed, --wordlist-file,\n"
+    << "--quiet, --no-color, and --save-file.\n\n"
     << "Example:\n"
     << "  " << program_name << " --length 32 --no-special --num-passwords 5\n"
     << "  " << program_name << " --length 16 --custom-chars \"abcXYZ123!@#\"\n"
