@@ -15,6 +15,7 @@ int main(int argc, char* arg[]){
 
     const ParseResult parse_result = parser.parse_args(argc, arg, settings);
     if (parse_result == ParseResult::help) return 0;
+    if (parse_result == ParseResult::version) return 0;
     if (parse_result == ParseResult::error) return 2;
 
     // Create and initialize the password generator

@@ -36,6 +36,7 @@ A simple C++ password generator
 | `--guesses-per-second N` | Set brute-force guesses per second (default: 1e9) |
 | `--save-file F` | Create a private file for generated passwords; fails if the file already exists |
 | `--help`, `-h` | Show this help message and exit |
+| `--version`, `-v` | Show the application version and exit |
 
 ---
 

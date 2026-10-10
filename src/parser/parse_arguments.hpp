@@ -9,7 +9,7 @@
 
 namespace po = boost::program_options;
 
-enum class ParseResult { success, help, error };
+enum class ParseResult { success, help, version, error };
 
 class ParseArguments{
     private:
@@ -35,4 +35,9 @@ class ParseArguments{
          * @brief Print usage information and exit
          */
         void print_help();
+
+        /**
+         * @brief Print the application version and exit
+         */
+        void print_version();
 };

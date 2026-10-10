@@ -6,6 +6,10 @@
 #include <stdexcept>
 #include <string>
 
+#ifndef PASSWORD_GENERATOR_VERSION
+#define PASSWORD_GENERATOR_VERSION "unknown"
+#endif
+
 namespace {
 bool apply_preset(Settings& settings, std::string preset_name) {
     std::transform(preset_name.begin(), preset_name.end(), preset_name.begin(),
@@ -59,6 +63,7 @@ ParseResult ParseArguments::parse_args(int argc, char* argv[], Settings& setting
         po::options_description desc("Allowed options");
         desc.add_options()
             ("help,h", "Show help message")
+            ("version,v", "Show version information")
             ("length", po::value<size_t>(&settings.length), "Set desired password length (default: 12)")
             ("no-uppercase", "Disable uppercase requirement")
             ("no-lowercase", "Disable lowercase requirement")
@@ -88,6 +93,10 @@ ParseResult ParseArguments::parse_args(int argc, char* argv[], Settings& setting
         if (vm.count("help")) {
             print_help();
             return ParseResult::help;
+        }
+        if (vm.count("version")) {
+            print_version();
+            return ParseResult::version;
         }
 
         if (vm.count("preset")) {
@@ -255,7 +264,8 @@ void ParseArguments::print_help() {
     << "  --honey-password        Generate a weak password designed to be compromised\n"
     << "  --guesses-per-second N  Set brute-force guesses per second (default: 1e9)\n"
     << "  --save-file F           Create a private password file (refuses existing files)\n"
-    << "  --help, -h              Show this help message and exit\n\n"
+    << "  --help, -h              Show this help message and exit\n"
+    << "  --version, -v           Show version information and exit\n\n"
     << "Honey-password mode supports --length, --num-passwords, --seed, --wordlist-file,\n"
     << "--quiet, --no-color, and --save-file.\n\n"
     << "Presets establish defaults; explicitly supplied options override them.\n\n"
@@ -266,4 +276,8 @@ void ParseArguments::print_help() {
     << "  " << program_name << " --length 12 --blacklist \"{weak123,default,password}\"\n"
     << "  " << program_name << " --length 16 --no-ambiguous\n"
     << "  " << program_name << " --guesses-per-second 1e8\n";
+}
+
+void ParseArguments::print_version() {
+    std::cout << program_name << ' ' << PASSWORD_GENERATOR_VERSION << '\n';
 }

@@ -34,6 +34,9 @@ set(SOURCE_FILES
 )
 
 add_executable(PasswordGenerator ${SOURCE_FILES})
+target_compile_definitions(PasswordGenerator PRIVATE
+    PASSWORD_GENERATOR_VERSION="${PROJECT_VERSION}"
+)
 
 if(POLICY CMP0167)
     cmake_policy(SET CMP0167 OLD)
