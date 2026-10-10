@@ -23,6 +23,7 @@ A simple C++ password generator
 | `--quiet` | Print only generated passwords to standard output |
 | `--num-passwords N` | Number of passwords to generate (default: 1) |
 | `--unique` | Ensure passwords in a batch are distinct |
+| `--preset NAME` | Use the `web`, `legacy`, or `pin` preset |
 | `--seed N` | Use deterministic seed for random generation |
 | `--custom-chars S` | Custom character pool (e.g., `"abcXYZ123!@#"`) |
 | `--exclude-chars S` | Characters to exclude from default pools (e.g., `"!@#$"`) |
@@ -45,6 +46,22 @@ A simple C++ password generator
 ```bash
 ./PasswordGenerator --length 32 --no-special --num-passwords 5
 ```
+
+### Use a preset
+
+```bash
+./PasswordGenerator --preset web
+./PasswordGenerator --preset legacy
+./PasswordGenerator --preset pin
+```
+
+| Preset | Settings |
+|--------|----------|
+| `web` | 16 characters with uppercase, lowercase, digits, and special characters |
+| `legacy` | 12 characters with uppercase, lowercase, and digits |
+| `pin` | Six digits |
+
+Explicit options override preset values, so `--preset web --length 24` generates a 24-character web-style password. Presets are unavailable in honey-password mode.
 
 ### Generate a unique batch
 
