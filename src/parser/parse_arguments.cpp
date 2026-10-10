@@ -16,6 +16,7 @@ ParseResult ParseArguments::parse_args(int argc, char* argv[], Settings& setting
         desc.add_options()
             ("help,h", "Show help message")
             ("version,v", "Show version information")
+            ("mutate", po::value<std::string>(), "Generate mutations of a supplied password")
             ("length", po::value<size_t>(&settings.length), "Set desired password length (default: 12)")
             ("no-uppercase", "Disable uppercase requirement")
             ("no-lowercase", "Disable lowercase requirement")
@@ -50,6 +51,15 @@ ParseResult ParseArguments::parse_args(int argc, char* argv[], Settings& setting
         if (vm.count("version")) {
             print_version();
             return ParseResult::version;
+        }
+
+        if (vm.count("mutate") && vm.count("honey-password")) {
+            std::cerr << "Error: --mutate cannot be combined with --honey-password.\n";
+            return ParseResult::error;
+        }
+        if (vm.count("mutate") && (vm.count("preset") || vm.count("preset-file"))) {
+            std::cerr << "Error: --mutate cannot be combined with preset options.\n";
+            return ParseResult::error;
         }
 
         if (vm.count("preset-file") && !vm.count("preset")) {
@@ -91,6 +101,14 @@ ParseResult ParseArguments::parse_args(int argc, char* argv[], Settings& setting
 
         if (vm.count("quiet")) {
             settings.quiet = true;
+        }
+
+        if (vm.count("mutate")) {
+            settings.mutation_input = vm["mutate"].as<std::string>();
+            if (settings.mutation_input->empty()) {
+                std::cerr << "Error: The password supplied to --mutate cannot be empty.\n";
+                return ParseResult::error;
+            }
         }
 
         if (vm.count("unique")) {
@@ -144,6 +162,22 @@ ParseResult ParseArguments::parse_args(int argc, char* argv[], Settings& setting
             }
         }
 
+        if (settings.mutation_input.has_value()) {
+            const std::vector<std::string> unsupported_options = {
+                "length", "no-uppercase", "no-lowercase", "no-digits", "no-special",
+                "custom-chars", "exclude-chars", "no-ambiguous", "blacklist",
+                "blacklist-file", "wordlist-file", "min-entropy", "honey-password",
+                "guesses-per-second", "preset", "preset-file"
+            };
+            for (const auto& option : unsupported_options) {
+                if (vm.count(option)) {
+                    std::cerr << "Error: --" << option
+                              << " is not supported with --mutate.\n";
+                    return ParseResult::error;
+                }
+            }
+        }
+
         // Validate settings
         if (!validate_settings(settings)) {
             return ParseResult::error;
@@ -170,6 +204,10 @@ bool ParseArguments::validate_settings(Settings& settings) {
     if (settings.num_passwords < 1) {
         std::cerr << "Error: Number of passwords must be at least 1.\n";
         return false;
+    }
+
+    if (settings.mutation_input.has_value()) {
+        return true;
     }
 
     if (!std::isfinite(settings.min_entropy) || settings.min_entropy < 0) {
@@ -216,6 +254,7 @@ void ParseArguments::print_help() {
     << "Generate random passwords with customizable options.\n\n"
     << "Options:\n"
     << "  --length N              Set desired password length (default: 12)\n"
+    << "  --mutate PASSWORD       Generate mutations of a supplied password\n"
     << "  --no-uppercase          Disable uppercase requirement\n"
     << "  --no-lowercase          Disable lowercase requirement\n"
     << "  --no-digits             Disable digit requirement\n"
@@ -239,6 +278,8 @@ void ParseArguments::print_help() {
     << "  --version, -v           Show version information and exit\n\n"
     << "Honey-password mode supports --length, --num-passwords, --seed, --wordlist-file,\n"
     << "--quiet, --no-color, and --save-file.\n\n"
+    << "Mutation mode supports --num-passwords, --unique, --seed, --quiet, --no-color,\n"
+    << "and --save-file.\n\n"
     << "Presets establish defaults; explicitly supplied options override them.\n\n"
     << "Example:\n"
     << "  " << program_name << " --length 32 --no-special --num-passwords 5\n"

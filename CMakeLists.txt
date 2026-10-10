@@ -27,6 +27,7 @@ set(SOURCE_FILES
     src/password/password_entropy.cpp
     src/password/password_blacklist.cpp
     src/password/password_honey.cpp
+    src/password/password_mutator.cpp
     src/ui/color.cpp
     src/ui/ansi_printer.cpp
     src/ui/ui_helpers.cpp

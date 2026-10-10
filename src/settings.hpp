@@ -7,6 +7,7 @@
 struct Settings {
     size_t length = 12;
     std::optional<uint64_t> seed = std::nullopt;
+    std::optional<std::string> mutation_input = std::nullopt;
     int num_passwords = 1;
     bool unique = false;                   // Ensure generated passwords are distinct within a batch
     bool req_uppercase = true;

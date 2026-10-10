@@ -15,6 +15,7 @@ A simple C++ password generator
 | Option | Description |
 |--------|-------------|
 | `--length N` | Set desired password length (default: 12) |
+| `--mutate PASSWORD` | Generate mutations of a supplied password |
 | `--no-uppercase` | Disable uppercase requirement |
 | `--no-lowercase` | Disable lowercase requirement |
 | `--no-digits` | Disable digit requirement |
@@ -42,6 +43,14 @@ A simple C++ password generator
 ---
 
 ## Examples
+
+### Mutate a password
+
+```bash
+./PasswordGenerator --mutate "examplePassword" --num-passwords 5 --unique
+```
+
+Mutation mode produces one-step variants through case changes, leetspeak substitutions, digit or symbol additions, and reversal. It supports `--num-passwords`, `--unique`, `--seed`, `--quiet`, `--no-color`, and `--save-file`.
 
 ### Generate multiple passwords without special characters
 

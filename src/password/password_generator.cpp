@@ -8,6 +8,7 @@
 #include "password_entropy.hpp"
 #include "password_blacklist.hpp"
 #include "password_honey.hpp"
+#include "password_mutator.hpp"
 #include "ui/ui.hpp"
 #include "file_manager/file_manager.hpp"
 
@@ -35,9 +36,13 @@ void Password_Generator::display_password(const std::string& password) {
         std::cout << password << '\n';
         return;
     }
-    const std::string security_rating = calculate_security_score(search_space_entropy_, *settings_);
 
-    if (settings_->is_honeypassword) {
+    if (settings_->mutation_input.has_value()) {
+        UI::print_with_color("==================================================", UI::Color::Blue, settings_->no_color, true);
+        UI::print_with_color("MUTATED PASSWORD:", UI::Color::Cyan, settings_->no_color, true);
+        UI::print_with_color("==================================================", UI::Color::Blue, settings_->no_color, true);
+        UI::print_with_color(password, UI::Color::Green, settings_->no_color, true);
+    } else if (settings_->is_honeypassword) {
         UI::print_with_color("⚠️  HONEY PASSWORD WARNING: This password is intentionally weak!", UI::Color::Red, settings_->no_color, true);
         UI::print_with_color("==================================================", UI::Color::Blue, settings_->no_color, true);
         UI::print_with_color("GENERATED PASSWORD:", UI::Color::Cyan, settings_->no_color, true);
@@ -46,6 +51,7 @@ void Password_Generator::display_password(const std::string& password) {
         UI::print_with_color("Strength: Intentionally weak (entropy estimate unavailable)", UI::Color::Red, settings_->no_color, true);
         UI::print_with_color("⚠️  This password is designed to be compromised for security testing purposes.", UI::Color::Red, settings_->no_color, true);
     } else {
+        const std::string security_rating = calculate_security_score(search_space_entropy_, *settings_);
         UI::print_with_color("==================================================", UI::Color::Blue, settings_->no_color, true);
         UI::print_with_color("GENERATED PASSWORD:", UI::Color::Cyan, settings_->no_color, true);
         UI::print_with_color("==================================================", UI::Color::Blue, settings_->no_color, true);
@@ -53,6 +59,34 @@ void Password_Generator::display_password(const std::string& password) {
         // Display the size of the valid output space, independent of the sampled value.
         UI::print_with_color("Search-space entropy: " + std::to_string(search_space_entropy_) + " bits", UI::Color::Yellow, settings_->no_color, true);
         UI::print_with_color("Security Rating: " + security_rating, UI::Color::Yellow, settings_->no_color, true);
+    }
+}
+
+void Password_Generator::generate_mutations(int num_passwords) {
+    const std::vector<std::string> mutations = build_password_mutations(*settings_->mutation_input);
+    if (mutations.empty()) {
+        throw std::runtime_error("No mutations could be created for the supplied password.");
+    }
+    if (settings_->unique && mutations.size() < static_cast<size_t>(num_passwords)) {
+        throw std::invalid_argument("The supplied password does not have enough distinct mutations for the requested unique-password batch.");
+    }
+
+    generated_passwords_.clear();
+    std::vector<std::string> available = mutations;
+    for (int i = 0; i < num_passwords; ++i) {
+        const size_t index = rng_->random_index(available.size());
+        const std::string password = available[index];
+        if (settings_->unique) {
+            std::swap(available[index], available.back());
+            available.pop_back();
+        }
+        display_password(password);
+        generated_passwords_.push_back(password);
+    }
+
+    if (!settings_->quiet) {
+        UI::print_with_color("Password mutation complete.", UI::Color::Green, settings_->no_color, true);
+        UI::reset_color(settings_->no_color);
     }
 }
 
@@ -95,6 +129,7 @@ void Password_Generator::generate_passwords(int num_passwords) {
 void Password_Generator::initialize() {
     try{
         blacklist_ = std::make_shared<std::unordered_set<std::string>>();
+        const bool mutation_mode = settings_->mutation_input.has_value();
         
         // Load blacklist from string or file
         if (!settings_.get()->blacklist.empty()) {
@@ -117,14 +152,14 @@ void Password_Generator::initialize() {
             }
         }
 
-        if (!settings_->is_honeypassword && !has_valid_output_space(*settings_, *blacklist_)) {
+        if (!mutation_mode && !settings_->is_honeypassword && !has_valid_output_space(*settings_, *blacklist_)) {
             throw std::invalid_argument("The blacklist excludes every password allowed by these settings.");
         }
-        if (!settings_->is_honeypassword && settings_->unique &&
+        if (!mutation_mode && !settings_->is_honeypassword && settings_->unique &&
             !has_at_least_valid_outputs(*settings_, static_cast<size_t>(settings_->num_passwords), *blacklist_)) {
             throw std::invalid_argument("The available output space is smaller than the requested unique-password batch.");
         }
-        if (!settings_->is_honeypassword) {
+        if (!mutation_mode && !settings_->is_honeypassword) {
             search_space_entropy_ = calculate_generation_entropy(*settings_, *blacklist_);
             if (search_space_entropy_ < settings_->min_entropy) {
                 throw std::invalid_argument("The available passwords do not meet the minimum entropy requirement after applying the blacklist.");
@@ -140,11 +175,15 @@ void Password_Generator::initialize() {
         }
         
         if (!settings_->quiet) {
-            UI::print_with_color("Password Generator initialized.", UI::Color::Green, settings_.get()->no_color, true);
+            UI::print_with_color(mutation_mode ? "Password Mutator initialized." : "Password Generator initialized.",
+                                 UI::Color::Green, settings_->no_color, true);
         }
         
-        // Generate the specified number of passwords
-        generate_passwords(settings_.get()->num_passwords);
+        if (mutation_mode) {
+            generate_mutations(settings_->num_passwords);
+        } else {
+            generate_passwords(settings_->num_passwords);
+        }
         
         // Save passwords to file if specified
         if (!settings_.get()->save_file.empty()) {

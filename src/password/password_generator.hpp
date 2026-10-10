@@ -34,6 +34,9 @@ class Password_Generator{
          */
         void generate_passwords(int num_passwords);
 
+        /** Generate mutated variants of a supplied password and display them. */
+        void generate_mutations(int num_passwords);
+
         /**
          * @brief Generate and display a single password
          * @param password The password to display
