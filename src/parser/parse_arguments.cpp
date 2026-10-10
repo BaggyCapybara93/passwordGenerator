@@ -1,7 +1,6 @@
 #include "parse_arguments.hpp"
 #include "password/password_entropy.hpp"
-#include <algorithm>
-#include <cctype>
+#include "preset/preset.hpp"
 #include <cmath>
 #include <stdexcept>
 #include <string>
@@ -9,53 +8,6 @@
 #ifndef PASSWORD_GENERATOR_VERSION
 #define PASSWORD_GENERATOR_VERSION "unknown"
 #endif
-
-namespace {
-bool apply_preset(Settings& settings, std::string preset_name) {
-    std::transform(preset_name.begin(), preset_name.end(), preset_name.begin(),
-                   [](unsigned char character) {
-                       return static_cast<char>(std::tolower(character));
-                   });
-
-    if (preset_name == "web") {
-        settings.length = 16;
-        settings.req_uppercase = true;
-        settings.req_lowercase = true;
-        settings.req_digits = true;
-        settings.req_special = true;
-        settings.custom_chars.clear();
-        settings.exclude_chars.clear();
-        settings.exclude_ambiguous = false;
-        return true;
-    }
-
-    if (preset_name == "legacy") {
-        settings.length = 12;
-        settings.req_uppercase = true;
-        settings.req_lowercase = true;
-        settings.req_digits = true;
-        settings.req_special = false;
-        settings.custom_chars.clear();
-        settings.exclude_chars.clear();
-        settings.exclude_ambiguous = false;
-        return true;
-    }
-
-    if (preset_name == "pin") {
-        settings.length = 6;
-        settings.req_uppercase = false;
-        settings.req_lowercase = false;
-        settings.req_digits = false;
-        settings.req_special = false;
-        settings.custom_chars = settings.digits_string;
-        settings.exclude_chars.clear();
-        settings.exclude_ambiguous = false;
-        return true;
-    }
-
-    return false;
-}
-} // namespace
 
 ParseResult ParseArguments::parse_args(int argc, char* argv[], Settings& settings) {
     try {
@@ -74,6 +26,7 @@ ParseResult ParseArguments::parse_args(int argc, char* argv[], Settings& setting
             ("num-passwords", po::value<int>(&settings.num_passwords),"Number of passwords to generate (default: 1)")
             ("unique", "Ensure passwords in a batch are distinct")
             ("preset", po::value<std::string>(), "Use a preset: web, legacy, or pin")
+            ("preset-file", po::value<std::string>(), "Load custom presets from an INI-style file")
             ("seed", po::value<uint64_t>(), "Use deterministic seed for random number generation")
             ("custom-chars", po::value<std::string>(&settings.custom_chars), "Custom character pool (e.g., \"abcXYZ123!@#\")")
             ("exclude-chars", po::value<std::string>(&settings.exclude_chars), "Characters to exclude from default pools (e.g., \"!@#$\")")
@@ -99,11 +52,28 @@ ParseResult ParseArguments::parse_args(int argc, char* argv[], Settings& setting
             return ParseResult::version;
         }
 
+        if (vm.count("preset-file") && !vm.count("preset")) {
+            std::cerr << "Error: --preset-file requires --preset.\n";
+            return ParseResult::error;
+        }
+        if (vm.count("preset") && vm.count("honey-password")) {
+            std::cerr << "Error: --preset is not supported with --honey-password.\n";
+            return ParseResult::error;
+        }
+
+        std::optional<std::string> preset_file = std::nullopt;
+        if (vm.count("preset-file")) {
+            preset_file = vm["preset-file"].as<std::string>();
+            if (preset_file->empty()) {
+                std::cerr << "Error: Preset file path cannot be empty.\n";
+                return ParseResult::error;
+            }
+        }
         if (vm.count("preset")) {
             const std::string preset_name = vm["preset"].as<std::string>();
-            if (!apply_preset(settings, preset_name)) {
-                std::cerr << "Error: Unknown preset '" << preset_name
-                          << "'. Supported presets are web, legacy, and pin.\n";
+            const preset::ApplyResult result = preset::apply(settings, preset_name, preset_file);
+            if (!result.success) {
+                std::cerr << "Error: " << result.error << '\n';
                 return ParseResult::error;
             }
         }
@@ -163,7 +133,7 @@ ParseResult ParseArguments::parse_args(int argc, char* argv[], Settings& setting
             const std::vector<std::string> unsupported_options = {
                 "no-uppercase", "no-lowercase", "no-digits", "no-special",
                 "custom-chars", "exclude-chars", "no-ambiguous", "blacklist",
-                "blacklist-file", "guesses-per-second", "unique", "preset"
+                "blacklist-file", "guesses-per-second", "unique", "preset", "preset-file"
             };
             for (const auto& option : unsupported_options) {
                 if (vm.count(option)) {
@@ -255,6 +225,7 @@ void ParseArguments::print_help() {
     << "  --num-passwords N       Number of passwords to generate (default: 1)\n"
     << "  --unique                Ensure passwords in a batch are distinct\n"
     << "  --preset NAME           Use a preset: web, legacy, or pin\n"
+    << "  --preset-file F         Load custom presets from an INI-style file\n"
     << "  --seed N                Use deterministic seed for random generation\n"
     << "  --blacklist S           Comma-separated list of passwords to blacklist (e.g., \"{pass1,pass2,pass3}\")\n"
     << "  --blacklist-file F      Path to blacklist file\n"

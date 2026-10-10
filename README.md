@@ -23,7 +23,8 @@ A simple C++ password generator
 | `--quiet` | Print only generated passwords to standard output |
 | `--num-passwords N` | Number of passwords to generate (default: 1) |
 | `--unique` | Ensure passwords in a batch are distinct |
-| `--preset NAME` | Use the `web`, `legacy`, or `pin` preset |
+| `--preset NAME` | Use a built-in or custom preset |
+| `--preset-file F` | Load custom presets from an INI-style file |
 | `--seed N` | Use deterministic seed for random generation |
 | `--custom-chars S` | Custom character pool (e.g., `"abcXYZ123!@#"`) |
 | `--exclude-chars S` | Characters to exclude from default pools (e.g., `"!@#$"`) |
@@ -63,6 +64,27 @@ A simple C++ password generator
 | `pin` | Six digits |
 
 Explicit options override preset values, so `--preset web --length 24` generates a 24-character web-style password. Presets are unavailable in honey-password mode.
+
+### Use a custom preset
+
+```bash
+./PasswordGenerator --preset high-security --preset-file examples/custom-presets.ini
+```
+
+Custom presets use INI-style sections. Each key is optional; a custom preset starts from the standard defaults. The supported keys are `length`, `num_passwords`, `unique`, `require_uppercase`, `require_lowercase`, `require_digits`, `require_special`, `custom_chars`, `exclude_chars`, `exclude_ambiguous`, `min_entropy`, and `guesses_per_second`.
+
+```ini
+[high-security]
+length = 24
+require_uppercase = true
+require_lowercase = true
+require_digits = true
+require_special = true
+exclude_ambiguous = true
+min_entropy = 100
+```
+
+See [examples/custom-presets.ini](examples/custom-presets.ini) for complete examples. When a custom preset has the same name as a built-in preset, the custom definition is used. Explicit command-line options override either type of preset.
 
 ### Generate a unique batch
 
