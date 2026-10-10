@@ -22,6 +22,8 @@ A simple C++ password generator
 | `--no-special` | Disable special character requirement |
 | `--no-color` | Disable colored output |
 | `--quiet` | Print only generated passwords to standard output |
+| `--advanced` | Show detailed offline-attack estimates |
+| `--age-days N` | Add an unchanged-password estimate in advanced mode |
 | `--num-passwords N` | Number of passwords to generate (default: 1) |
 | `--unique` | Ensure passwords in a batch are distinct |
 | `--preset NAME` | Use a built-in or custom preset |
@@ -57,6 +59,16 @@ Mutation mode produces one-step variants through case changes, leetspeak substit
 ```bash
 ./PasswordGenerator --length 32 --no-special --num-passwords 5
 ```
+
+### View advanced security estimates
+
+```bash
+./PasswordGenerator --preset web --advanced --age-days 730
+```
+
+Advanced mode reports the expected cracking time and estimated compromise chances after 90, 180, and 365 days of continuous offline guessing at the configured `--guesses-per-second` rate. `--age-days` adds a specific unchanged-password horizon.
+
+These estimates assume the password was sampled uniformly from the displayed output space and an attacker can guess continuously without other defenses. They do not estimate exposure from phishing, reuse, or a breach that reveals the password directly.
 
 ### Use a preset
 

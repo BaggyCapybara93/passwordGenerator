@@ -2,7 +2,9 @@
 #include <cmath>
 #include <random>
 #include <algorithm>
+#include <array>
 #include <cctype>
+#include <iomanip>
 
 #include "password_generator.hpp"
 #include "password_entropy.hpp"
@@ -11,6 +13,14 @@
 #include "password_mutator.hpp"
 #include "ui/ui.hpp"
 #include "file_manager/file_manager.hpp"
+
+namespace {
+std::string format_days(double days) {
+    std::ostringstream result;
+    result << std::fixed << std::setprecision(days == std::floor(days) ? 0 : 2) << days;
+    return result.str();
+}
+} // namespace
 
 std::string Password_Generator::generate_password() {
     const std::string pool = build_effective_character_pool(*settings_);
@@ -59,6 +69,30 @@ void Password_Generator::display_password(const std::string& password) {
         // Display the size of the valid output space, independent of the sampled value.
         UI::print_with_color("Search-space entropy: " + std::to_string(search_space_entropy_) + " bits", UI::Color::Yellow, settings_->no_color, true);
         UI::print_with_color("Security Rating: " + security_rating, UI::Color::Yellow, settings_->no_color, true);
+        if (settings_->advanced) {
+            std::ostringstream rate;
+            rate << std::scientific << std::setprecision(2) << settings_->guesses_per_second;
+            UI::print_with_color("Advanced offline-attack estimate:", UI::Color::Cyan, settings_->no_color, true);
+            UI::print_with_color("Attack rate: " + rate.str() + " guesses per second", UI::Color::Yellow, settings_->no_color, true);
+            UI::print_with_color("Expected crack time: " +
+                                 format_expected_crack_time(search_space_entropy_, settings_->guesses_per_second),
+                                 UI::Color::Yellow, settings_->no_color, true);
+
+            constexpr std::array<double, 3> default_horizons = {90.0, 180.0, 365.0};
+            for (const double days : default_horizons) {
+                UI::print_with_color("Estimated compromise chance after " + std::to_string(static_cast<int>(days)) +
+                                     " days: " + format_compromise_probability(search_space_entropy_, settings_->guesses_per_second, days),
+                                     UI::Color::Yellow, settings_->no_color, true);
+            }
+            if (settings_->age_days.has_value() && settings_->age_days.value() != 90.0 &&
+                settings_->age_days.value() != 180.0 && settings_->age_days.value() != 365.0) {
+                UI::print_with_color("Estimated compromise chance after " +
+                                     format_days(settings_->age_days.value()) + " days: " +
+                                     format_compromise_probability(search_space_entropy_, settings_->guesses_per_second,
+                                                                   settings_->age_days.value()),
+                                     UI::Color::Yellow, settings_->no_color, true);
+            }
+        }
     }
 }
 

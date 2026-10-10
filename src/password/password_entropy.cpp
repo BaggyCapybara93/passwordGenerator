@@ -4,7 +4,9 @@
 #include <array>
 #include <cmath>
 #include <cstdint>
+#include <iomanip>
 #include <limits>
+#include <sstream>
 
 #include <boost/multiprecision/cpp_int.hpp>
 
@@ -158,4 +160,68 @@ std::string calculate_security_score(double entropy, const Settings& settings) {
     if (log2_seconds < std::log2(2629800.0L)) return "Moderate";
     if (log2_seconds < std::log2(3.15576e9L)) return "Strong";
     return "Very Strong";
+}
+
+std::string format_expected_crack_time(double entropy, double guesses_per_second) {
+    const long double log2_seconds = static_cast<long double>(entropy) - 1.0L -
+                                     std::log2(static_cast<long double>(guesses_per_second));
+    if (log2_seconds < 0.0L) return "less than one second";
+
+    constexpr long double seconds_per_minute = 60.0L;
+    constexpr long double seconds_per_hour = 3600.0L;
+    constexpr long double seconds_per_day = 86400.0L;
+    constexpr long double seconds_per_year = 31557600.0L;
+    constexpr long double largest_displayable_years = 1000000.0L;
+    const long double display_limit = std::log2(seconds_per_year * largest_displayable_years);
+
+    if (log2_seconds >= display_limit) {
+        const long double log2_years = log2_seconds - std::log2(seconds_per_year);
+        std::ostringstream result;
+        result << "about 2^" << std::fixed << std::setprecision(1) << log2_years << " years";
+        return result.str();
+    }
+
+    const long double seconds = std::exp2(log2_seconds);
+    long double value = seconds;
+    const char* unit = "seconds";
+    if (seconds >= seconds_per_year) {
+        value = seconds / seconds_per_year;
+        unit = "years";
+    } else if (seconds >= seconds_per_day) {
+        value = seconds / seconds_per_day;
+        unit = "days";
+    } else if (seconds >= seconds_per_hour) {
+        value = seconds / seconds_per_hour;
+        unit = "hours";
+    } else if (seconds >= seconds_per_minute) {
+        value = seconds / seconds_per_minute;
+        unit = "minutes";
+    }
+
+    std::ostringstream result;
+    result << "about " << std::fixed << std::setprecision(value < 10.0L ? 1 : 0)
+           << value << ' ' << unit;
+    return result.str();
+}
+
+std::string format_compromise_probability(double entropy, double guesses_per_second,
+                                          double age_days) {
+    if (age_days <= 0.0) return "0%";
+
+    constexpr long double seconds_per_day = 86400.0L;
+    const long double log2_probability = std::log2(static_cast<long double>(guesses_per_second)) +
+                                         std::log2(static_cast<long double>(age_days)) +
+                                         std::log2(seconds_per_day) - static_cast<long double>(entropy);
+    if (log2_probability >= 0.0L) return "100%";
+    if (log2_probability < -1000.0L) return "less than 1e-300%";
+
+    const long double percent = 100.0L * std::exp2(log2_probability);
+    std::ostringstream result;
+    if (percent < 0.01L) {
+        result << std::scientific << std::setprecision(2) << static_cast<double>(percent);
+    } else {
+        result << std::fixed << std::setprecision(2) << static_cast<double>(percent);
+    }
+    result << '%';
+    return result.str();
 }

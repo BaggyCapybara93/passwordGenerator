@@ -24,6 +24,8 @@ ParseResult ParseArguments::parse_args(int argc, char* argv[], Settings& setting
             ("no-special", "Disable special character requirement")
             ("no-color", "Disable colored output")
             ("quiet", "Print only generated passwords to standard output")
+            ("advanced", "Show detailed offline-attack estimates")
+            ("age-days", po::value<double>(), "Add a compromise estimate for this many unchanged-password days")
             ("num-passwords", po::value<int>(&settings.num_passwords),"Number of passwords to generate (default: 1)")
             ("unique", "Ensure passwords in a batch are distinct")
             ("preset", po::value<std::string>(), "Use a preset: web, legacy, or pin")
@@ -103,6 +105,13 @@ ParseResult ParseArguments::parse_args(int argc, char* argv[], Settings& setting
             settings.quiet = true;
         }
 
+        if (vm.count("advanced")) {
+            settings.advanced = true;
+        }
+        if (vm.count("age-days")) {
+            settings.age_days = vm["age-days"].as<double>();
+        }
+
         if (vm.count("mutate")) {
             settings.mutation_input = vm["mutate"].as<std::string>();
             if (settings.mutation_input->empty()) {
@@ -151,7 +160,8 @@ ParseResult ParseArguments::parse_args(int argc, char* argv[], Settings& setting
             const std::vector<std::string> unsupported_options = {
                 "no-uppercase", "no-lowercase", "no-digits", "no-special",
                 "custom-chars", "exclude-chars", "no-ambiguous", "blacklist",
-                "blacklist-file", "guesses-per-second", "unique", "preset", "preset-file"
+                "blacklist-file", "guesses-per-second", "unique", "preset", "preset-file",
+                "advanced", "age-days"
             };
             for (const auto& option : unsupported_options) {
                 if (vm.count(option)) {
@@ -167,7 +177,7 @@ ParseResult ParseArguments::parse_args(int argc, char* argv[], Settings& setting
                 "length", "no-uppercase", "no-lowercase", "no-digits", "no-special",
                 "custom-chars", "exclude-chars", "no-ambiguous", "blacklist",
                 "blacklist-file", "wordlist-file", "min-entropy", "honey-password",
-                "guesses-per-second", "preset", "preset-file"
+                "guesses-per-second", "preset", "preset-file", "advanced", "age-days"
             };
             for (const auto& option : unsupported_options) {
                 if (vm.count(option)) {
@@ -203,6 +213,16 @@ bool ParseArguments::validate_settings(Settings& settings) {
 
     if (settings.num_passwords < 1) {
         std::cerr << "Error: Number of passwords must be at least 1.\n";
+        return false;
+    }
+
+    if (settings.age_days.has_value() &&
+        (!std::isfinite(settings.age_days.value()) || settings.age_days.value() < 0.0)) {
+        std::cerr << "Error: Age in days must be non-negative.\n";
+        return false;
+    }
+    if (settings.age_days.has_value() && !settings.advanced) {
+        std::cerr << "Error: --age-days requires --advanced.\n";
         return false;
     }
 
@@ -260,6 +280,8 @@ void ParseArguments::print_help() {
     << "  --no-digits             Disable digit requirement\n"
     << "  --no-color              Disable colored output\n"
     << "  --quiet                 Print only generated passwords to standard output\n"
+    << "  --advanced              Show detailed offline-attack estimates\n"
+    << "  --age-days N            Add an unchanged-password estimate in advanced mode\n"
     << "  --no-special            Disable special character requirement\n"
     << "  --num-passwords N       Number of passwords to generate (default: 1)\n"
     << "  --unique                Ensure passwords in a batch are distinct\n"

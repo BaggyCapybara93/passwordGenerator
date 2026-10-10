@@ -29,3 +29,10 @@ bool has_at_least_valid_outputs(const Settings& settings, size_t minimum,
          * @return Security score as a string(Weak, Moderate, Strong)
 */
 std::string calculate_security_score(double entropy, const Settings& settings);
+
+/** Format the expected time to crack a uniformly sampled password offline. */
+std::string format_expected_crack_time(double entropy, double guesses_per_second);
+
+/** Format the estimated compromise probability after continuous offline guessing. */
+std::string format_compromise_probability(double entropy, double guesses_per_second,
+                                          double age_days);
