@@ -21,6 +21,7 @@ set(CMAKE_CXX_FLAGS_DEBUG "-O0 -g3")
 set(SOURCE_FILES
     src/random.cpp
     src/parser/parse_arguments.cpp
+    src/credential/credential.cpp
     src/preset/preset.cpp
     src/main.cpp
     src/password/password_generator.cpp

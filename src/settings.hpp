@@ -8,6 +8,13 @@ struct Settings {
     size_t length = 12;
     std::optional<uint64_t> seed = std::nullopt;
     std::optional<std::string> mutation_input = std::nullopt;
+    bool fake_credentials = false;
+    std::string credential_format = "csv";
+    std::string username_style = "first.last";
+    std::string first_names_file = "";
+    std::string last_names_file = "";
+    std::string domains_file = "";
+    std::string credential_domain = "";
     int num_passwords = 1;
     bool unique = false;                   // Ensure generated passwords are distinct within a batch
     bool req_uppercase = true;

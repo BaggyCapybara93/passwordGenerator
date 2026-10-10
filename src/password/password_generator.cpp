@@ -11,6 +11,7 @@
 #include "password_blacklist.hpp"
 #include "password_honey.hpp"
 #include "password_mutator.hpp"
+#include "credential/credential.hpp"
 #include "ui/ui.hpp"
 #include "file_manager/file_manager.hpp"
 
@@ -124,6 +125,43 @@ void Password_Generator::generate_mutations(int num_passwords) {
     }
 }
 
+void Password_Generator::generate_credentials(int num_passwords) {
+    const credential::WordLists word_lists = credential::load_word_lists(*settings_, *file_manager_);
+    std::vector<credential::Record> records;
+    std::unordered_set<std::string> usernames;
+    std::unordered_set<std::string> passwords;
+    constexpr size_t max_unique_attempts = 1000000;
+
+    for (int i = 0; i < num_passwords; ++i) {
+        bool generated = false;
+        for (size_t attempt = 0; attempt < max_unique_attempts; ++attempt) {
+            const std::string password = generate_password();
+            if (settings_->unique && passwords.find(password) != passwords.end()) continue;
+
+            credential::Record record = credential::generate_record(word_lists, *settings_, *rng_, password);
+            const std::string base_username = record.username;
+            size_t suffix = 2;
+            while (!usernames.emplace(record.username).second) {
+                record.username = base_username + "-" + std::to_string(suffix++);
+            }
+            const size_t at_position = record.email.find('@');
+            record.email = record.username + record.email.substr(at_position);
+
+            if (settings_->unique) passwords.emplace(password);
+            records.push_back(std::move(record));
+            generated = true;
+            break;
+        }
+        if (!generated) {
+            throw std::runtime_error("Could not generate another unique password after 1,000,000 attempts.");
+        }
+    }
+
+    const std::string output = credential::format_records(records, settings_->credential_format);
+    generated_passwords_ = {output};
+    std::cout << output << '\n';
+}
+
 void Password_Generator::generate_passwords(int num_passwords) {
     generated_passwords_.clear();
     std::unordered_set<std::string> generated_in_batch;
@@ -164,6 +202,7 @@ void Password_Generator::initialize() {
     try{
         blacklist_ = std::make_shared<std::unordered_set<std::string>>();
         const bool mutation_mode = settings_->mutation_input.has_value();
+        const bool credential_mode = settings_->fake_credentials;
         
         // Load blacklist from string or file
         if (!settings_.get()->blacklist.empty()) {
@@ -208,12 +247,14 @@ void Password_Generator::initialize() {
             rng_.get()->seed(std::nullopt);
         }
         
-        if (!settings_->quiet) {
+        if (!settings_->quiet && !credential_mode) {
             UI::print_with_color(mutation_mode ? "Password Mutator initialized." : "Password Generator initialized.",
                                  UI::Color::Green, settings_->no_color, true);
         }
         
-        if (mutation_mode) {
+        if (credential_mode) {
+            generate_credentials(settings_->num_passwords);
+        } else if (mutation_mode) {
             generate_mutations(settings_->num_passwords);
         } else {
             generate_passwords(settings_->num_passwords);
@@ -234,7 +275,7 @@ void Password_Generator::save_passwords_to_file() {
     if (!success) {
         throw std::runtime_error("No passwords were generated to save.");
     }
-    if (!settings_->quiet) {
+    if (!settings_->quiet && !settings_->fake_credentials) {
         UI::print_with_color("Passwords saved to " + settings_.get()->save_file + " successfully.", UI::Color::Green, settings_.get()->no_color, true);
     }
 }

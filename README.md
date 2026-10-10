@@ -16,6 +16,14 @@ A simple C++ password generator
 |--------|-------------|
 | `--length N` | Set desired password length (default: 12) |
 | `--mutate PASSWORD` | Generate mutations of a supplied password |
+| `--fake-credentials` | Generate synthetic username, email, and password records |
+| `--count N` | Number of synthetic credential records to generate |
+| `--format F` | Credential output format: `csv` or `json` |
+| `--username-style S` | Username style: `first.last`, `initiallast`, `firstlastnumber`, or `random` |
+| `--first-names-file F` | Path to a first-name wordlist |
+| `--last-names-file F` | Path to a last-name wordlist |
+| `--domains-file F` | Path to an email-domain wordlist |
+| `--domain D` | Use one email domain for synthetic credentials |
 | `--no-uppercase` | Disable uppercase requirement |
 | `--no-lowercase` | Disable lowercase requirement |
 | `--no-digits` | Disable digit requirement |
@@ -53,6 +61,30 @@ A simple C++ password generator
 ```
 
 Mutation mode produces one-step variants through case changes, leetspeak substitutions, digit or symbol additions, and reversal. It supports `--num-passwords`, `--unique`, `--seed`, `--quiet`, `--no-color`, and `--save-file`.
+
+### Generate synthetic credentials
+
+```bash
+./PasswordGenerator --fake-credentials --count 25 --preset web --unique
+```
+
+Credential mode emits `username`, `email`, and `password` fields as CSV by default. Use JSON when a test fixture needs it:
+
+```bash
+./PasswordGenerator --fake-credentials --count 10 --format json --username-style firstlastnumber
+```
+
+It uses a small set of fictional fallback names and reserved test domains. Supply separate wordlists to tailor a fixture while keeping its data synthetic:
+
+```bash
+./PasswordGenerator --fake-credentials --count 25 \
+  --first-names-file examples/credential-wordlists/first-names.txt \
+  --last-names-file examples/credential-wordlists/last-names.txt \
+  --domains-file examples/credential-wordlists/domains.txt \
+  --username-style first.last --format csv
+```
+
+Use `--domain example.test` when every record should share one domain. Usernames are unique within a batch; `--unique` also makes the generated passwords distinct. Credential mode supports normal password policy options, presets, `--seed`, and `--save-file`.
 
 ### Generate multiple passwords without special characters
 

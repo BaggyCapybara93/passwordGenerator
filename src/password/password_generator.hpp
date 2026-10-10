@@ -37,6 +37,9 @@ class Password_Generator{
         /** Generate mutated variants of a supplied password and display them. */
         void generate_mutations(int num_passwords);
 
+        /** Generate structured synthetic username, email, and password records. */
+        void generate_credentials(int num_passwords);
+
         /**
          * @brief Generate and display a single password
          * @param password The password to display

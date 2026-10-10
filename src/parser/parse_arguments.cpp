@@ -1,4 +1,5 @@
 #include "parse_arguments.hpp"
+#include "credential/credential.hpp"
 #include "password/password_entropy.hpp"
 #include "preset/preset.hpp"
 #include <cmath>
@@ -17,6 +18,14 @@ ParseResult ParseArguments::parse_args(int argc, char* argv[], Settings& setting
             ("help,h", "Show help message")
             ("version,v", "Show version information")
             ("mutate", po::value<std::string>(), "Generate mutations of a supplied password")
+            ("fake-credentials", "Generate synthetic username, email, and password records")
+            ("count", po::value<int>(&settings.num_passwords), "Number of synthetic credential records to generate")
+            ("format", po::value<std::string>(&settings.credential_format), "Credential output format: csv or json")
+            ("username-style", po::value<std::string>(&settings.username_style), "Username style: first.last, initiallast, firstlastnumber, or random")
+            ("first-names-file", po::value<std::string>(&settings.first_names_file), "Path to a first-name wordlist")
+            ("last-names-file", po::value<std::string>(&settings.last_names_file), "Path to a last-name wordlist")
+            ("domains-file", po::value<std::string>(&settings.domains_file), "Path to an email-domain wordlist")
+            ("domain", po::value<std::string>(&settings.credential_domain), "Use one email domain for synthetic credentials")
             ("length", po::value<size_t>(&settings.length), "Set desired password length (default: 12)")
             ("no-uppercase", "Disable uppercase requirement")
             ("no-lowercase", "Disable lowercase requirement")
@@ -57,6 +66,22 @@ ParseResult ParseArguments::parse_args(int argc, char* argv[], Settings& setting
 
         if (vm.count("mutate") && vm.count("honey-password")) {
             std::cerr << "Error: --mutate cannot be combined with --honey-password.\n";
+            return ParseResult::error;
+        }
+        if (vm.count("fake-credentials") && vm.count("mutate")) {
+            std::cerr << "Error: --fake-credentials cannot be combined with --mutate.\n";
+            return ParseResult::error;
+        }
+        if (vm.count("fake-credentials") && vm.count("honey-password")) {
+            std::cerr << "Error: --fake-credentials cannot be combined with --honey-password.\n";
+            return ParseResult::error;
+        }
+        if (vm.count("count") && vm.count("num-passwords")) {
+            std::cerr << "Error: Use either --count or --num-passwords, not both.\n";
+            return ParseResult::error;
+        }
+        if (vm.count("domain") && vm.count("domains-file")) {
+            std::cerr << "Error: Use either --domain or --domains-file, not both.\n";
             return ParseResult::error;
         }
         if (vm.count("mutate") && (vm.count("preset") || vm.count("preset-file"))) {
@@ -120,6 +145,10 @@ ParseResult ParseArguments::parse_args(int argc, char* argv[], Settings& setting
             }
         }
 
+        if (vm.count("fake-credentials")) {
+            settings.fake_credentials = true;
+        }
+
         if (vm.count("unique")) {
             settings.unique = true;
         }
@@ -133,8 +162,12 @@ ParseResult ParseArguments::parse_args(int argc, char* argv[], Settings& setting
         }
 
         if ((vm.count("blacklist-file") && settings.blacklist_file.empty()) ||
-            (vm.count("wordlist-file") && settings.wordlist_file.empty())) {
-            std::cerr << "Error: Input file path cannot be empty.\n";
+            (vm.count("wordlist-file") && settings.wordlist_file.empty()) ||
+            (vm.count("first-names-file") && settings.first_names_file.empty()) ||
+            (vm.count("last-names-file") && settings.last_names_file.empty()) ||
+            (vm.count("domains-file") && settings.domains_file.empty()) ||
+            (vm.count("domain") && settings.credential_domain.empty())) {
+            std::cerr << "Error: Input path or domain cannot be empty.\n";
             return ParseResult::error;
         }
         if (vm.count("wordlist-file") && !settings.is_honeypassword) {
@@ -161,7 +194,8 @@ ParseResult ParseArguments::parse_args(int argc, char* argv[], Settings& setting
                 "no-uppercase", "no-lowercase", "no-digits", "no-special",
                 "custom-chars", "exclude-chars", "no-ambiguous", "blacklist",
                 "blacklist-file", "guesses-per-second", "unique", "preset", "preset-file",
-                "advanced", "age-days"
+                "advanced", "age-days", "fake-credentials", "count", "format", "username-style",
+                "first-names-file", "last-names-file", "domains-file", "domain"
             };
             for (const auto& option : unsupported_options) {
                 if (vm.count(option)) {
@@ -177,7 +211,9 @@ ParseResult ParseArguments::parse_args(int argc, char* argv[], Settings& setting
                 "length", "no-uppercase", "no-lowercase", "no-digits", "no-special",
                 "custom-chars", "exclude-chars", "no-ambiguous", "blacklist",
                 "blacklist-file", "wordlist-file", "min-entropy", "honey-password",
-                "guesses-per-second", "preset", "preset-file", "advanced", "age-days"
+                "guesses-per-second", "preset", "preset-file", "advanced", "age-days",
+                "fake-credentials", "count", "format", "username-style", "first-names-file",
+                "last-names-file", "domains-file", "domain"
             };
             for (const auto& option : unsupported_options) {
                 if (vm.count(option)) {
@@ -185,6 +221,39 @@ ParseResult ParseArguments::parse_args(int argc, char* argv[], Settings& setting
                               << " is not supported with --mutate.\n";
                     return ParseResult::error;
                 }
+            }
+        }
+
+        const std::vector<std::string> credential_options = {
+            "count", "format", "username-style", "first-names-file", "last-names-file",
+            "domains-file", "domain"
+        };
+        if (!settings.fake_credentials) {
+            for (const auto& option : credential_options) {
+                if (vm.count(option)) {
+                    std::cerr << "Error: --" << option << " requires --fake-credentials.\n";
+                    return ParseResult::error;
+                }
+            }
+        } else {
+            const std::vector<std::string> unsupported_options = {
+                "wordlist-file", "advanced", "age-days"
+            };
+            for (const auto& option : unsupported_options) {
+                if (vm.count(option)) {
+                    std::cerr << "Error: --" << option
+                              << " is not supported with --fake-credentials.\n";
+                    return ParseResult::error;
+                }
+            }
+            if (!credential::is_supported_format(settings.credential_format)) {
+                std::cerr << "Error: Credential format must be csv or json.\n";
+                return ParseResult::error;
+            }
+            if (!credential::is_supported_username_style(settings.username_style)) {
+                std::cerr << "Error: Unsupported username style. Choose first.last, initiallast, "
+                          << "firstlastnumber, or random.\n";
+                return ParseResult::error;
             }
         }
 
@@ -275,6 +344,14 @@ void ParseArguments::print_help() {
     << "Options:\n"
     << "  --length N              Set desired password length (default: 12)\n"
     << "  --mutate PASSWORD       Generate mutations of a supplied password\n"
+    << "  --fake-credentials      Generate synthetic credential records\n"
+    << "  --count N               Number of synthetic credential records\n"
+    << "  --format F              Credential format: csv or json\n"
+    << "  --username-style S      first.last, initiallast, firstlastnumber, or random\n"
+    << "  --first-names-file F    Path to a first-name wordlist\n"
+    << "  --last-names-file F     Path to a last-name wordlist\n"
+    << "  --domains-file F        Path to an email-domain wordlist\n"
+    << "  --domain D              Use one email domain for synthetic credentials\n"
     << "  --no-uppercase          Disable uppercase requirement\n"
     << "  --no-lowercase          Disable lowercase requirement\n"
     << "  --no-digits             Disable digit requirement\n"
@@ -302,6 +379,8 @@ void ParseArguments::print_help() {
     << "--quiet, --no-color, and --save-file.\n\n"
     << "Mutation mode supports --num-passwords, --unique, --seed, --quiet, --no-color,\n"
     << "and --save-file.\n\n"
+    << "Synthetic credential mode supports normal password-policy options, presets, --unique,\n"
+    << "--seed, and --save-file. It emits CSV or JSON with fictional fallback names and test domains.\n\n"
     << "Presets establish defaults; explicitly supplied options override them.\n\n"
     << "Example:\n"
     << "  " << program_name << " --length 32 --no-special --num-passwords 5\n"
