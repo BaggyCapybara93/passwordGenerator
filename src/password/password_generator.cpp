@@ -58,11 +58,28 @@ void Password_Generator::display_password(const std::string& password) {
 
 void Password_Generator::generate_passwords(int num_passwords) {
     generated_passwords_.clear();
+    std::unordered_set<std::string> generated_in_batch;
+    constexpr size_t max_unique_attempts = 1000000;
 
     for (int i = 0; i < num_passwords; ++i) {
-        const std::string password = settings_->is_honeypassword
-            ? generate_honey_password(rng_, settings_)
-            : generate_password();
+        std::string password;
+        if (settings_->unique) {
+            bool found_unique_password = false;
+            for (size_t attempt = 0; attempt < max_unique_attempts; ++attempt) {
+                password = generate_password();
+                if (generated_in_batch.emplace(password).second) {
+                    found_unique_password = true;
+                    break;
+                }
+            }
+            if (!found_unique_password) {
+                throw std::runtime_error("Could not generate another unique password after 1,000,000 attempts.");
+            }
+        } else {
+            password = settings_->is_honeypassword
+                ? generate_honey_password(rng_, settings_)
+                : generate_password();
+        }
         display_password(password);
         generated_passwords_.push_back(password);
     }
@@ -102,6 +119,10 @@ void Password_Generator::initialize() {
 
         if (!settings_->is_honeypassword && !has_valid_output_space(*settings_, *blacklist_)) {
             throw std::invalid_argument("The blacklist excludes every password allowed by these settings.");
+        }
+        if (!settings_->is_honeypassword && settings_->unique &&
+            !has_at_least_valid_outputs(*settings_, static_cast<size_t>(settings_->num_passwords), *blacklist_)) {
+            throw std::invalid_argument("The available output space is smaller than the requested unique-password batch.");
         }
         if (!settings_->is_honeypassword) {
             search_space_entropy_ = calculate_generation_entropy(*settings_, *blacklist_);

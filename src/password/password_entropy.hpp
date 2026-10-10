@@ -19,6 +19,10 @@ bool password_meets_character_requirements(const std::string& password, const Se
 bool has_valid_output_space(const Settings& settings,
                             const std::unordered_set<std::string>& blacklist = {});
 
+/** Return whether settings allow at least the requested number of valid passwords. */
+bool has_at_least_valid_outputs(const Settings& settings, size_t minimum,
+                                const std::unordered_set<std::string>& blacklist = {});
+
 /**
          * @brief Calculate the security score of a password
          * @param entropy The entropy value to calculate security score for

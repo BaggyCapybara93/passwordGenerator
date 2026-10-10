@@ -19,6 +19,7 @@ ParseResult ParseArguments::parse_args(int argc, char* argv[], Settings& setting
             ("no-color", "Disable colored output")
             ("quiet", "Print only generated passwords to standard output")
             ("num-passwords", po::value<int>(&settings.num_passwords),"Number of passwords to generate (default: 1)")
+            ("unique", "Ensure passwords in a batch are distinct")
             ("seed", po::value<uint64_t>(), "Use deterministic seed for random number generation")
             ("custom-chars", po::value<std::string>(&settings.custom_chars), "Custom character pool (e.g., \"abcXYZ123!@#\")")
             ("exclude-chars", po::value<std::string>(&settings.exclude_chars), "Characters to exclude from default pools (e.g., \"!@#$\")")
@@ -54,6 +55,10 @@ ParseResult ParseArguments::parse_args(int argc, char* argv[], Settings& setting
 
         if (vm.count("quiet")) {
             settings.quiet = true;
+        }
+
+        if (vm.count("unique")) {
+            settings.unique = true;
         }
 
         if (vm.count("no-ambiguous")) {
@@ -92,7 +97,7 @@ ParseResult ParseArguments::parse_args(int argc, char* argv[], Settings& setting
             const std::vector<std::string> unsupported_options = {
                 "no-uppercase", "no-lowercase", "no-digits", "no-special",
                 "custom-chars", "exclude-chars", "no-ambiguous", "blacklist",
-                "blacklist-file", "guesses-per-second"
+                "blacklist-file", "guesses-per-second", "unique"
             };
             for (const auto& option : unsupported_options) {
                 if (vm.count(option)) {
@@ -182,6 +187,7 @@ void ParseArguments::print_help() {
     << "  --quiet                 Print only generated passwords to standard output\n"
     << "  --no-special            Disable special character requirement\n"
     << "  --num-passwords N       Number of passwords to generate (default: 1)\n"
+    << "  --unique                Ensure passwords in a batch are distinct\n"
     << "  --seed N                Use deterministic seed for random generation\n"
     << "  --blacklist S           Comma-separated list of passwords to blacklist (e.g., \"{pass1,pass2,pass3}\")\n"
     << "  --blacklist-file F      Path to blacklist file\n"

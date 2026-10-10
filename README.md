@@ -22,6 +22,7 @@ A simple C++ password generator
 | `--no-color` | Disable colored output |
 | `--quiet` | Print only generated passwords to standard output |
 | `--num-passwords N` | Number of passwords to generate (default: 1) |
+| `--unique` | Ensure passwords in a batch are distinct |
 | `--seed N` | Use deterministic seed for random generation |
 | `--custom-chars S` | Custom character pool (e.g., `"abcXYZ123!@#"`) |
 | `--exclude-chars S` | Characters to exclude from default pools (e.g., `"!@#$"`) |
@@ -44,6 +45,14 @@ A simple C++ password generator
 ```bash
 ./PasswordGenerator --length 32 --no-special --num-passwords 5
 ```
+
+### Generate a unique batch
+
+```bash
+./PasswordGenerator --length 24 --num-passwords 10 --unique
+```
+
+`--unique` rejects requests that exceed the number of valid passwords available under the selected character and blacklist settings. It is unavailable in honey-password mode.
 
 ### Use a custom character pool
 

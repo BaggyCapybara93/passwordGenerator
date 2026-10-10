@@ -137,6 +137,11 @@ bool has_valid_output_space(const Settings& settings,
     return count_valid_outputs(settings, &blacklist) > 0;
 }
 
+bool has_at_least_valid_outputs(const Settings& settings, size_t minimum,
+                                const std::unordered_set<std::string>& blacklist) {
+    return count_valid_outputs(settings, &blacklist) >= BigInt(minimum);
+}
+
 double calculate_generation_entropy(const Settings& settings,
                                     const std::unordered_set<std::string>& blacklist) {
     const BigInt valid = count_valid_outputs(settings, &blacklist);
