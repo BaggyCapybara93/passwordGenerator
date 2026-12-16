@@ -23,6 +23,7 @@ struct Settings {
     bool req_special = true;
     bool no_color = false;
     bool quiet = false;                    // Print only generated passwords to stdout
+    bool save_only = false;
     bool advanced = false;                 // Display detailed offline-attack estimates
     std::optional<double> age_days = std::nullopt;
     std::string custom_chars = "";           // Custom character pool

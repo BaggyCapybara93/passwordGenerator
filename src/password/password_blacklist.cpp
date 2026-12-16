@@ -5,7 +5,7 @@ std::unordered_set<std::string> parse_blacklist(const std::string& blacklist_str
         std::unordered_set<std::string> blacklist;
         
         if (blacklist_str.empty() || blacklist_str.front() != '{' || blacklist_str.back() != '}') {
-            return blacklist;
+            throw std::invalid_argument("Blacklist must be enclosed in braces, for example {password1,password2}.");
         }
                 
         // Remove braces and split by comma

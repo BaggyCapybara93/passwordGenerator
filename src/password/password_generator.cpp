@@ -5,6 +5,7 @@
 #include <array>
 #include <cctype>
 #include <iomanip>
+#include <unordered_map>
 
 #include "password_generator.hpp"
 #include "password_entropy.hpp"
@@ -24,7 +25,7 @@ std::string format_days(double days) {
 } // namespace
 
 std::string Password_Generator::generate_password() {
-    const std::string pool = build_effective_character_pool(*settings_);
+    const std::string& pool = effective_pool_;
     if (pool.empty()) throw std::invalid_argument("No characters available for password generation.");
 
     // Rejection sampling preserves a uniform distribution over the valid strings.
@@ -43,6 +44,7 @@ std::string Password_Generator::generate_password() {
 }
 
 void Password_Generator::display_password(const std::string& password) {
+    if (settings_->save_only) return;
     if (settings_->quiet) {
         std::cout << password << '\n';
         return;
@@ -68,9 +70,9 @@ void Password_Generator::display_password(const std::string& password) {
         UI::print_with_color("==================================================", UI::Color::Blue, settings_->no_color, true);
         UI::print_with_color(password, UI::Color::Green, settings_->no_color, true);
         // Display the size of the valid output space, independent of the sampled value.
-        UI::print_with_color("Search-space entropy: " + std::to_string(search_space_entropy_) + " bits", UI::Color::Yellow, settings_->no_color, true);
-        UI::print_with_color("Security Rating: " + security_rating, UI::Color::Yellow, settings_->no_color, true);
-        if (settings_->advanced) {
+        UI::print_with_color(std::string(settings_->seed ? "Theoretical output-space size: " : "Search-space entropy: ") + std::to_string(search_space_entropy_) + " bits", UI::Color::Yellow, settings_->no_color, true);
+        if (!settings_->seed) UI::print_with_color("Security Rating: " + security_rating, UI::Color::Yellow, settings_->no_color, true);
+        if (settings_->advanced && !settings_->seed) {
             std::ostringstream rate;
             rate << std::scientific << std::setprecision(2) << settings_->guesses_per_second;
             UI::print_with_color("Advanced offline-attack estimate:", UI::Color::Cyan, settings_->no_color, true);
@@ -116,10 +118,10 @@ void Password_Generator::generate_mutations(int num_passwords) {
             available.pop_back();
         }
         display_password(password);
-        generated_passwords_.push_back(password);
+        if (!settings_->save_file.empty()) generated_passwords_.push_back(password);
     }
 
-    if (!settings_->quiet) {
+    if (!settings_->quiet && !settings_->save_only) {
         UI::print_with_color("Password mutation complete.", UI::Color::Green, settings_->no_color, true);
         UI::reset_color(settings_->no_color);
     }
@@ -129,6 +131,7 @@ void Password_Generator::generate_credentials(int num_passwords) {
     const credential::WordLists word_lists = credential::load_word_lists(*settings_, *file_manager_);
     std::vector<credential::Record> records;
     std::unordered_set<std::string> usernames;
+    std::unordered_map<std::string, size_t> next_suffix;
     std::unordered_set<std::string> passwords;
     constexpr size_t max_unique_attempts = 1000000;
 
@@ -140,7 +143,8 @@ void Password_Generator::generate_credentials(int num_passwords) {
 
             credential::Record record = credential::generate_record(word_lists, *settings_, *rng_, password);
             const std::string base_username = record.username;
-            size_t suffix = 2;
+            size_t& suffix = next_suffix[base_username];
+            if (suffix == 0) suffix = 2;
             while (!usernames.emplace(record.username).second) {
                 record.username = base_username + "-" + std::to_string(suffix++);
             }
@@ -158,8 +162,8 @@ void Password_Generator::generate_credentials(int num_passwords) {
     }
 
     const std::string output = credential::format_records(records, settings_->credential_format);
-    generated_passwords_ = {output};
-    std::cout << output << '\n';
+    if (!settings_->save_file.empty()) generated_passwords_ = {output};
+    if (!settings_->save_only) std::cout << output << '\n';
 }
 
 void Password_Generator::generate_passwords(int num_passwords) {
@@ -187,10 +191,10 @@ void Password_Generator::generate_passwords(int num_passwords) {
                 : generate_password();
         }
         display_password(password);
-        generated_passwords_.push_back(password);
+        if (!settings_->save_file.empty()) generated_passwords_.push_back(password);
     }
 
-    if (!settings_->quiet) {
+    if (!settings_->quiet && !settings_->save_only) {
         UI::print_with_color("Password generation complete.", UI::Color::Green, settings_.get()->no_color, true);
 
         // Reset terminal colors
@@ -233,6 +237,7 @@ void Password_Generator::initialize() {
             throw std::invalid_argument("The available output space is smaller than the requested unique-password batch.");
         }
         if (!mutation_mode && !settings_->is_honeypassword) {
+            effective_pool_ = build_effective_character_pool(*settings_);
             search_space_entropy_ = calculate_generation_entropy(*settings_, *blacklist_);
             if (search_space_entropy_ < settings_->min_entropy) {
                 throw std::invalid_argument("The available passwords do not meet the minimum entropy requirement after applying the blacklist.");
@@ -241,13 +246,14 @@ void Password_Generator::initialize() {
 
         // Initialize the RNG with settings and optional seed
         if (settings_.get()->seed.has_value()) {
+            std::cerr << "Warning: --seed produces predictable output for testing only. Do not use it for real passwords.\n";
             rng_.get()->seed(settings_.get()->seed);
         } else {
             // If no seed is provided, use default seeding (typically time-based)
             rng_.get()->seed(std::nullopt);
         }
         
-        if (!settings_->quiet && !credential_mode) {
+        if (!settings_->quiet && !settings_->save_only && !credential_mode) {
             UI::print_with_color(mutation_mode ? "Password Mutator initialized." : "Password Generator initialized.",
                                  UI::Color::Green, settings_->no_color, true);
         }
@@ -275,7 +281,7 @@ void Password_Generator::save_passwords_to_file() {
     if (!success) {
         throw std::runtime_error("No passwords were generated to save.");
     }
-    if (!settings_->quiet && !settings_->fake_credentials) {
+    if (!settings_->quiet && !settings_->save_only && !settings_->fake_credentials) {
         UI::print_with_color("Passwords saved to " + settings_.get()->save_file + " successfully.", UI::Color::Green, settings_.get()->no_color, true);
     }
 }

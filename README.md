@@ -47,6 +47,7 @@ A simple C++ password generator
 | `--honey-password` | Generate a weak password designed to be compromised |
 | `--guesses-per-second N` | Set brute-force guesses per second (default: 1e9) |
 | `--save-file F` | Create a private file for generated passwords; fails if the file already exists |
+| `--save-only` | Save output without printing generated secrets; requires `--save-file` |
 | `--help`, `-h` | Show this help message and exit |
 | `--version`, `-v` | Show the application version and exit |
 
@@ -212,6 +213,8 @@ Honey-password mode uses `--length`, `--num-passwords`, `--seed`, `--wordlist-fi
 ```
 
 The file is created with access limited to the current user. Existing files, including symbolic links, are never overwritten. Choose a new path for each run.
+
+Add `--save-only` to suppress generated output on stdout. Without it, passwords are also printed and can be exposed through terminal history, logs, or pipes. Length is limited to 4096 characters and batch size to 100,000 records.
 
 ### Pipe passwords into another command
 

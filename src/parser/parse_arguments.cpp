@@ -33,6 +33,7 @@ ParseResult ParseArguments::parse_args(int argc, char* argv[], Settings& setting
             ("no-special", "Disable special character requirement")
             ("no-color", "Disable colored output")
             ("quiet", "Print only generated passwords to standard output")
+            ("save-only", "Save output without printing passwords to standard output")
             ("advanced", "Show detailed offline-attack estimates")
             ("age-days", po::value<double>(), "Add a compromise estimate for this many unchanged-password days")
             ("num-passwords", po::value<int>(&settings.num_passwords),"Number of passwords to generate (default: 1)")
@@ -116,6 +117,12 @@ ParseResult ParseArguments::parse_args(int argc, char* argv[], Settings& setting
         }
         po::notify(vm);
 
+        if (vm.count("blacklist") && (settings.blacklist.size() < 2 ||
+            settings.blacklist.front() != '{' || settings.blacklist.back() != '}')) {
+            std::cerr << "Error: --blacklist must be enclosed in braces.\n";
+            return ParseResult::error;
+        }
+
         // Handle seed option
         if (vm.count("seed")) {
             settings.seed = vm["seed"].as<uint64_t>();
@@ -128,6 +135,13 @@ ParseResult ParseArguments::parse_args(int argc, char* argv[], Settings& setting
 
         if (vm.count("quiet")) {
             settings.quiet = true;
+        }
+        if (vm.count("save-only")) {
+            if (!vm.count("save-file") || settings.save_file.empty()) {
+                std::cerr << "Error: --save-only requires --save-file.\n";
+                return ParseResult::error;
+            }
+            settings.save_only = true;
         }
 
         if (vm.count("advanced")) {
@@ -279,9 +293,17 @@ bool ParseArguments::validate_settings(Settings& settings) {
         std::cerr << "Error: Password length must be at least 1.\n";
         return false;
     }
+    if (settings.length > 4096) {
+        std::cerr << "Error: Password length cannot exceed 4096.\n";
+        return false;
+    }
 
     if (settings.num_passwords < 1) {
         std::cerr << "Error: Number of passwords must be at least 1.\n";
+        return false;
+    }
+    if (settings.num_passwords > 100000) {
+        std::cerr << "Error: Number of passwords cannot exceed 100000.\n";
         return false;
     }
 
@@ -357,6 +379,7 @@ void ParseArguments::print_help() {
     << "  --no-digits             Disable digit requirement\n"
     << "  --no-color              Disable colored output\n"
     << "  --quiet                 Print only generated passwords to standard output\n"
+    << "  --save-only             Save output without printing passwords\n"
     << "  --advanced              Show detailed offline-attack estimates\n"
     << "  --age-days N            Add an unchanged-password estimate in advanced mode\n"
     << "  --no-special            Disable special character requirement\n"
@@ -365,6 +388,8 @@ void ParseArguments::print_help() {
     << "  --preset NAME           Use a preset: web, legacy, or pin\n"
     << "  --preset-file F         Load custom presets from an INI-style file\n"
     << "  --seed N                Use deterministic seed for random generation\n"
+    << "  --custom-chars S        Use a custom character pool\n"
+    << "  --exclude-chars S       Exclude characters from the pool\n"
     << "  --blacklist S           Comma-separated list of passwords to blacklist (e.g., \"{pass1,pass2,pass3}\")\n"
     << "  --blacklist-file F      Path to blacklist file\n"
     << "  --wordlist-file F       Path to word list file for honey passwords\n"
