@@ -151,6 +151,11 @@ std::vector<std::string> file_manager::load_lines(const std::string& path) {
 
         std::string line;
         while (std::getline(in, line)) {
+            // Strip a trailing carriage return so Windows-formatted (CRLF)
+            // files do not leave stray '\r' characters on each entry.
+            if (!line.empty() && line.back() == '\r') {
+                line.pop_back();
+            }
             lines.push_back(line);
         }
         if (in.bad()) {
